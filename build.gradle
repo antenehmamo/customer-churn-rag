@@ -17,7 +17,7 @@ repositories {
 }
 
 ext {
-    cdkVersion = '2.199.0'
+    cdkVersion = '2.279.0'
     constructsVersion = '10.4.2'
     awsSdkVersion = '2.46.7'
 }
@@ -53,6 +53,7 @@ shadowJar {
     archiveClassifier.set('')
     archiveVersion.set('')
     mergeServiceFiles()
+    zip64 = true
 }
 
 test {
