@@ -23,7 +23,13 @@ def _signed_request(method, url, body=None):
     headers = {"Content-Type": "application/json"}
     data = json.dumps(body) if body is not None else None
     request = AWSRequest(method=method, url=url, data=data, headers=headers)
-    SigV4Auth(session.get_credentials(), "aoss", region).add_auth(request)
+    signer = SigV4Auth(session.get_credentials(), "aoss", region)
+    # add_auth() uses the payload hash to compute the signature but does not itself
+    # set it as a header -- OpenSearch Serverless requires X-Amz-Content-SHA256 to
+    # actually be present (and therefore part of SignedHeaders), or it rejects the
+    # request with a generic 403 even when the data access policy is correct.
+    request.headers["X-Amz-Content-SHA256"] = signer.payload(request)
+    signer.add_auth(request)
     return http.request(method, url, body=data, headers=dict(request.headers))
 
 
@@ -61,7 +67,21 @@ def handler(event, context):
                 }
             },
         }
-        resp = _signed_request("PUT", url, body)
+        # The data-access policy granting this function's role access to the collection
+        # is created immediately beforehand, but OpenSearch Serverless policy enforcement
+        # is eventually consistent -- the first request(s) right after the policy is
+        # created can get a 403 even though the policy already exists. Retry with backoff
+        # rather than fail the whole stack deployment on that transient window.
+        delays = [2, 4, 8, 16, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+        resp = None
+        for i, delay in enumerate([0] + delays):
+            if delay:
+                time.sleep(delay)
+            resp = _signed_request("PUT", url, body)
+            if resp.status < 300 or resp.status != 403:
+                break
+            print(f"Attempt {i + 1}/{len(delays) + 1} got 403, retrying: {resp.data}")
+
         if resp.status >= 300:
             raise Exception(f"Failed to create index {index_name}: {resp.status} {resp.data}")
 

@@ -53,7 +53,7 @@ public class ChurnRagStack extends Stack {
     private static final int VECTOR_DIMENSION = 1024;
     private static final String EMBEDDING_MODEL_ID = "amazon.titan-embed-text-v2:0";
     private static final String GENERATION_MODEL_ID = "anthropic.claude-3-haiku-20240307-v1:0";
-    private static final String LAMBDA_JAR = "build/libs/customer-churn-rag.jar";
+    private static final String LAMBDA_JAR = "build/libs/customer-churn-rag-lambda.jar";
 
     public ChurnRagStack(final Construct scope, final String id, final StackProps props) {
         super(scope, id, props);
@@ -145,7 +145,7 @@ public class ChurnRagStack extends Stack {
                 .runtime(Runtime.PYTHON_3_12)
                 .handler("index.handler")
                 .code(Code.fromAsset("lambda/index-creator"))
-                .timeout(Duration.seconds(120))
+                .timeout(Duration.seconds(450))
                 .build();
         indexCreatorFn.addToRolePolicy(PolicyStatement.Builder.create()
                 .effect(Effect.ALLOW)

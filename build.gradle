@@ -47,13 +47,33 @@ application {
     mainClass = 'com.example.churnrag.ChurnRagApp'
 }
 
-// Fat jar used both to run the CDK app and as the deployment artifact for all Lambda handlers.
+// Fat jar for the CDK app itself (`cdk synth`/`deploy` via `./gradlew -q run` uses the
+// runtime classpath directly, not this jar -- this is just a convenience build artifact).
 shadowJar {
     archiveBaseName.set('customer-churn-rag')
     archiveClassifier.set('')
     archiveVersion.set('')
     mergeServiceFiles()
     zip64 = true
+}
+
+// Separate, much smaller fat jar deployed as the actual Lambda artifact. aws-cdk-lib alone
+// is 100+ MB and is only needed to run the CDK app on this machine -- bundling it into the
+// Lambda deployment package pushes the unzipped size past Lambda's 250 MB hard limit.
+tasks.register('lambdaJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+    group = 'build'
+    description = 'Fat jar for Lambda deployment, excluding the CDK framework itself.'
+    from sourceSets.main.output
+    configurations = [project.configurations.runtimeClasspath]
+    archiveBaseName.set('customer-churn-rag-lambda')
+    archiveClassifier.set('')
+    archiveVersion.set('')
+    mergeServiceFiles()
+    zip64 = true
+    dependencies {
+        exclude(dependency('software.amazon.awscdk:aws-cdk-lib'))
+        exclude(dependency('software.constructs:constructs'))
+    }
 }
 
 test {
