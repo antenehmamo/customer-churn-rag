@@ -52,8 +52,7 @@ public class ChurnRagStack extends Stack {
     private static final String METADATA_FIELD = "AMAZON_BEDROCK_METADATA";
     private static final int VECTOR_DIMENSION = 1024;
     private static final String EMBEDDING_MODEL_ID = "amazon.titan-embed-text-v2:0";
-    private static final String GENERATION_MODEL_ID = "anthropic.claude-haiku-4-5-20251001-v1:0";
-    private static final String GENERATION_INFERENCE_PROFILE_ID = "us." + GENERATION_MODEL_ID;
+    private static final String GENERATION_MODEL_ID = "amazon.nova-lite-v1:0";
     private static final String LAMBDA_JAR = "build/libs/customer-churn-rag-lambda.jar";
 
     public ChurnRagStack(final Construct scope, final String id, final StackProps props) {
@@ -66,24 +65,11 @@ public class ChurnRagStack extends Stack {
                 .account("")
                 .build(), this);
 
-        // Claude Haiku 4.5 is only invokable via a cross-region inference profile, not
-        // directly as a foundation model. The profile ARN is what gets passed to
-        // RetrieveAndGenerate, but Bedrock also requires InvokeModel permission on the
-        // underlying foundation model itself (across all regions the profile may route
-        // to), since the profile fans the request out to a regional model endpoint.
         String generationModelArn = Arn.format(ArnComponents.builder()
-                .service("bedrock")
-                .resource("inference-profile")
-                .resourceName(GENERATION_INFERENCE_PROFILE_ID)
-                .account(this.getAccount())
-                .build(), this);
-
-        String generationFoundationModelArn = Arn.format(ArnComponents.builder()
                 .service("bedrock")
                 .resource("foundation-model")
                 .resourceName(GENERATION_MODEL_ID)
                 .account("")
-                .region("*")
                 .build(), this);
 
         // -----------------------------------------------------------------
@@ -266,8 +252,8 @@ public class ChurnRagStack extends Stack {
                 .build());
         queryFn.addToRolePolicy(PolicyStatement.Builder.create()
                 .effect(Effect.ALLOW)
-                .actions(List.of("bedrock:InvokeModel", "bedrock:GetInferenceProfile"))
-                .resources(List.of(generationModelArn, generationFoundationModelArn))
+                .actions(List.of("bedrock:InvokeModel"))
+                .resources(List.of(generationModelArn))
                 .build());
 
         // -----------------------------------------------------------------
